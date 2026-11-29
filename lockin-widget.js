@@ -110,9 +110,33 @@ function drawGrid(st, keys, cols, widthPt, maxH) {
   return { img: ctx.getImage(), w: widthPt, h: (rows * cell + (rows - 1) * gap) / scale };
 }
 
+// taille réelle du widget selon l'écran (points) — iOS donne pas la taille, on l'estime
+function widgetSize(family) {
+  let sw = 393; try { const z = Device.screenSize(); sw = Math.min(z.width, z.height); } catch (e) { }
+  if (Device.isPad && Device.isPad()) return { small: [155, 155], medium: [329, 155], large: [329, 345], extraLarge: [690, 345] }[family] || [329, 155];
+  const sq = Math.round(sw * 0.405), wide = Math.round(sw * 0.86), tall = Math.round(sw * 0.885);
+  return { small: [sq, sq], medium: [wide, sq], large: [wide, tall] }[family] || [wide, sq];
+}
+// choisit le nombre de colonnes/rangées qui donne les plus grosses cases pour ~75 jours
+function bestGrid(W, H, target) {
+  let best = null;
+  for (let cols = 4; cols <= 40; cols++) {
+    const rows = Math.ceil(target / cols);
+    const cell = Math.min(W / (cols + (cols - 1) * 0.28), H / (rows + (rows - 1) * 0.28));
+    const n = cols * rows, waste = (n - target) / target;
+    const score = cell * (1 - waste * 0.8);
+    if (!best || score > best.score) best = { cols, rows, n, cell, score };
+  }
+  return best;
+}
 function build(S, family) {
-  const st = gymStatuses(S, Math.ceil(DAYS / 7) + 3), today = new Date();
-  const keys = []; for (let i = DAYS - 1; i >= 0; i--) keys.push(dk(addDays(today, -i)));
+  const big = family === "large" || family === "extraLarge", small = family === "small";
+  const [ww, wh] = widgetSize(family), pad = small ? 12 : 14;
+  const headH = small ? 22 : big ? 28 : 24, footH = small ? 14 : 16, gap = small ? 6 : 8;
+  const gridW = ww - pad * 2, gridH = wh - pad * 2 - headH - footH - gap * 2;
+  const L = bestGrid(gridW, gridH, DAYS), days = L.n; // grille pleine : aujourd'hui toujours en bas à droite
+  const st = gymStatuses(S, Math.ceil(days / 7) + 3), today = new Date();
+  const keys = []; for (let i = days - 1; i >= 0; i--) keys.push(dk(addDays(today, -i)));
   let good = 0, bad = 0; keys.forEach(k => { if (GOOD.has(st[k])) good++; else if (st[k] === "miss") bad++; });
   const all = Object.keys(st).filter(k => k <= dk(today)).sort(); let streak = 0;
   for (let i = all.length - 1; i >= 0; i--) { const s = st[all[i]]; if (s === "pending") continue; if (GOOD.has(s)) streak++; else break; }
@@ -120,23 +144,20 @@ function build(S, family) {
 
   const w = new ListWidget();
   w.backgroundColor = new Color("#0A0A0B"); w.url = APP_URL;
-  w.setPadding(14, 14, 12, 14);
-  const big = family === "large", small = family === "small";
+  w.setPadding(pad, pad, pad - 2, pad);
   const head = w.addStack(); head.centerAlignContent();
   const t = head.addText("Gym"); t.font = Font.boldSystemFont(small ? 14 : big ? 20 : 16); t.textColor = new Color(COLOR);
   head.addSpacer();
   const pill = head.addStack(); pill.backgroundColor = new Color("#1C1C1F"); pill.cornerRadius = 10; pill.setPadding(3, 8, 3, 8);
   const s = pill.addText(`🔥 ${streak}`); s.font = Font.boldSystemFont(small ? 12 : big ? 16 : 13); s.textColor = Color.white();
-  w.addSpacer(small ? 6 : 8);
-  const cols = 15;
-  const widthPt = small ? 127 : big ? 301 : 301;
-  const g = drawGrid(st, keys, cols, widthPt, family === "medium" ? 84 : null);
-  const im = w.addImage(g.img); im.imageSize = new Size(g.w, g.h); im.centerAlignImage();
+  w.addSpacer();
+  const g = drawGrid(st, keys, L.cols, gridW, gridH);
+  const row = w.addStack(); row.addSpacer(); const im = row.addImage(g.img); im.imageSize = new Size(g.w, g.h); row.addSpacer();
   w.addSpacer();
   const foot = w.addStack(); foot.centerAlignContent();
-  const p1 = foot.addText(`${pct} %`); p1.font = Font.boldSystemFont(small ? 11 : 13); p1.textColor = Color.white();
-  const p2 = foot.addText(`  (${good}/${good + bad})`); p2.font = Font.systemFont(small ? 10 : 12); p2.textColor = new Color("#8E8E93");
-  if (!small) { foot.addSpacer(); const l = foot.addText(`${DAYS} jours`); l.font = Font.systemFont(11); l.textColor = new Color("#8E8E93"); }
+  const p1 = foot.addText(`${pct} %`); p1.font = Font.boldSystemFont(small ? 11 : big ? 15 : 13); p1.textColor = Color.white();
+  const p2 = foot.addText(`  (${good}/${good + bad})`); p2.font = Font.systemFont(small ? 10 : big ? 13 : 12); p2.textColor = new Color("#8E8E93");
+  foot.addSpacer(); const l = foot.addText(`${days} j`); l.font = Font.systemFont(small ? 10 : 11); l.textColor = new Color("#8E8E93");
   w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
   return w;
 }
@@ -160,19 +181,22 @@ async function selfUpdate() {
   } catch (e) { }
 }
 
+let PREVIEW = null;
 // ---------- main ----------
 async function main() {
   await selfUpdate();
-  const family = config.widgetFamily || "medium";
+  let family = config.widgetFamily || "medium";
   if (!config.runsInWidget) {
     if (Keychain.contains("lockin_email")) {
       const a = new Alert(); a.title = "Lockin"; a.message = `Connecté : ${Keychain.get("lockin_email")}`;
-      a.addAction("Aperçu du widget"); a.addAction("Changer de compte"); a.addCancelAction("Fermer");
+      a.addAction("Aperçu petit"); a.addAction("Aperçu moyen"); a.addAction("Aperçu grand"); a.addAction("Changer de compte"); a.addCancelAction("Fermer");
       const c = await a.present();
       if (c === -1) return;
-      if (c === 1 && !(await askLogin())) return;
+      if (c === 3 && !(await askLogin())) return;
+      PREVIEW = ["small", "medium", "large", "medium"][c];
     } else if (!(await askLogin())) return;
   }
+  if (!config.runsInWidget && PREVIEW) family = PREVIEW;
   let widget;
   try { widget = build(await loadState(), family); }
   catch (e) {
@@ -181,7 +205,7 @@ async function main() {
     else widget = message("Pas de connexion pour l’instant. " + e.message);
   }
   if (config.runsInWidget) Script.setWidget(widget);
-  else await widget.presentMedium();
+  else { const f = family; await (f === "small" ? widget.presentSmall() : f === "large" ? widget.presentLarge() : widget.presentMedium()); }
 }
 await main();
 Script.complete();
