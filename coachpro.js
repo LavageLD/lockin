@@ -87,21 +87,24 @@ function coachRules() {
 
   // 7. équilibre push / pull
   const s14 = recentSets(14), pu = s14.filter(s => isPushEx(s.exId)).length, pl = s14.filter(s => isPullEx(s.exId)).length;
-  if (pu >= 12 && pl < pu / 1.5) T.push({ id: 'pushpull', p: 60, i: '⚖️', t: `${pu} séries de poussée vs ${pl} de tirage`, s: `Trop de poussée = épaules qui rentrent pis risque de blessure. Ajoute du tirage (face pulls, rows).`,
+  if (enough && pu >= 12 && pl < pu / 1.5) T.push({ id: 'pushpull', p: 60, i: '⚖️', t: `${pu} séries de poussée vs ${pl} de tirage`, s: `Trop de poussée = épaules qui rentrent pis risque de blessure. Ajoute du tirage (face pulls, rows).`,
     acts: [['Ajouter des face pulls', () => { const n = addToRoutine(isPullEx, 'face_pull', 3, '12-15'); return n ? `Face pulls ajoutés à ${n}` : 'Aucune routine trouvée'; }]] });
 
+  // assez de données? (sinon les moyennes sont fausses quand tu viens de commencer à logguer)
+  const tracked = daysBetween(parseDk(habitStart()), Date.now()), enough = tracked >= 14 && S.workouts.filter(w => w.start >= Date.now() - 14 * DAY).length >= 4;
   // 8. muscles prioritaires
   const FM = { 'Pectoraux': ['Pectoraux'], 'Dos': ['Dos'], 'Épaules': ['Épaules'], 'Bras': ['Biceps', 'Triceps'], 'Jambes': ['Quadriceps', 'Ischios'], 'Fessiers': ['Fessiers'], 'Abdos': ['Abdos'] };
   const ADD = { 'Pectoraux': 'pec_deck', 'Dos': 'cable_row', 'Épaules': 'lat_raise', 'Bras': 'hammer', 'Jambes': 'leg_ext', 'Fessiers': 'hip_thrust', 'Abdos': 'cable_crunch' };
-  if (S.workouts.length >= 4) (P.focus || []).forEach(f => {
+  if (enough) (P.focus || []).forEach(f => {
     const ms = FM[f] || [], n = s14.filter(s => ms.includes(EX(s.exId).muscle)).length / 2;
     if (n < 10) T.push({ id: 'focus-' + f, p: 55, i: '🎯', t: `${f} : ~${Math.round(n)} séries/sem.`, s: `C’est ta priorité, mais 10-20 séries/semaine c’est ce qui fait grossir un muscle. Ajoute 3 séries.`,
       acts: EXMAP[ADD[f]] ? [[`Ajouter ${EX(ADD[f]).name}`, () => { const n2 = addToRoutine(id => ms.includes(EX(id).muscle), ADD[f], 3, '10-12'); return n2 ? `${EX(ADD[f]).name} ajouté à ${n2}` : 'Aucune routine trouvée'; }]] : [] });
   });
 
   // 9. horaire trop ambitieux
-  const wt2 = S.settings.weeklyTarget, l2 = [1, 2].map(i => weekCount(startOfWeek(addDays(new Date(), -7 * i))));
-  if (S.workouts.length >= 6 && wt2 >= 4 && l2.every(c => c <= wt2 - 2))
+  const wt2 = S.settings.weeklyTarget, mw = typeof minWeekly === 'function' ? minWeekly() : wt2, l2 = [1, 2].map(i => weekCount(startOfWeek(addDays(new Date(), -7 * i))));
+  const twoFull = habitStart() <= dk(startOfWeek(addDays(new Date(), -14)));
+  if (twoFull && wt2 >= 4 && l2.every(c => c < mw - 1))
     T.push({ id: 'sched', p: 70, i: '📅', t: `${l2.join(' pis ')} séances les 2 dernières semaines`, s: `Ton objectif est ${wt2}/sem. Mieux vaut ${wt2 - 1} séances que tu fais vraiment. On ajuste?`,
       acts: [[`Passer à ${wt2 - 1}/sem.`, () => { S.settings.weeklyTarget = wt2 - 1; S.settings.gymDays = defaultGymDays(wt2 - 1); return `Objectif : ${wt2 - 1} séances/semaine`; }]] });
 
