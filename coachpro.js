@@ -34,6 +34,8 @@ function setCal(d) { const g = S.settings.goals; g.cal += d; g.c = Math.max(50, 
 function coachRules() {
   const P = prof(), goal = P.goal || (S.settings.goalType === 'cut' ? 'cut' : S.settings.goalType === 'bulk' ? 'bulk' : 'health');
   const T = [], tech = P.tech || [], cardio = P.cardio || 'tapis', dis = P.dislikes || [];
+  // assez de données? (sinon les moyennes sont fausses quand tu viens de commencer à logguer)
+  const tracked = daysBetween(parseDk(habitStart()), Date.now()), enough = tracked >= 14 && S.workouts.filter(w => w.start >= Date.now() - 14 * DAY).length >= 4;
   const s21 = recentSets(21).filter(s => EX(s.exId).type === 'w' && s.w > 0);
   const medR = median(s21.map(s => s.r)), mainR = median(s21.filter(s => isMain(s.exId)).map(s => s.r));
   const lean = ['cut', 'recomp', 'bulk', 'health'].includes(goal);
@@ -90,8 +92,6 @@ function coachRules() {
   if (enough && pu >= 12 && pl < pu / 1.5) T.push({ id: 'pushpull', p: 60, i: '⚖️', t: `${pu} séries de poussée vs ${pl} de tirage`, s: `Trop de poussée = épaules qui rentrent pis risque de blessure. Ajoute du tirage (face pulls, rows).`,
     acts: [['Ajouter des face pulls', () => { const n = addToRoutine(isPullEx, 'face_pull', 3, '12-15'); return n ? `Face pulls ajoutés à ${n}` : 'Aucune routine trouvée'; }]] });
 
-  // assez de données? (sinon les moyennes sont fausses quand tu viens de commencer à logguer)
-  const tracked = daysBetween(parseDk(habitStart()), Date.now()), enough = tracked >= 14 && S.workouts.filter(w => w.start >= Date.now() - 14 * DAY).length >= 4;
   // 8. muscles prioritaires
   const FM = { 'Pectoraux': ['Pectoraux'], 'Dos': ['Dos'], 'Épaules': ['Épaules'], 'Bras': ['Biceps', 'Triceps'], 'Jambes': ['Quadriceps', 'Ischios'], 'Fessiers': ['Fessiers'], 'Abdos': ['Abdos'] };
   const ADD = { 'Pectoraux': 'pec_deck', 'Dos': 'cable_row', 'Épaules': 'lat_raise', 'Bras': 'hammer', 'Jambes': 'leg_ext', 'Fessiers': 'hip_thrust', 'Abdos': 'cable_crunch' };
@@ -152,7 +152,7 @@ function tipHTML(t, n) {
 }
 function coachCardHTML() {
   if (!S.settings.profileDone) return '';
-  CT = coachRules(); if (!CT.length) return '';
+  try { CT = coachRules(); } catch (e) { console.warn(e); return ''; } if (!CT.length) return '';
   return `<div class="card"><h3>🧠 Coach ${CT.length > 2 ? `<button class="link" data-a="coAll" style="float:right">Tout voir (${CT.length})</button>` : ''}</h3>${CT.slice(0, 2).map(tipHTML).join('')}</div>`;
 }
 A.coAll = () => openSheet(() => { CT = coachRules(); return `<h2 class="sh-t">🧠 Ton coach</h2><p class="muted sm">Basé sur ton profil pis ce que tu loggues. Juste des suggestions.</p>${CT.length ? CT.map(tipHTML).join('') : '<p class="muted mt">Rien à signaler, continue de même 🔒</p>'}<button class="btn block ghost mt" data-a="redoQuiz">🎯 Modifier mon profil</button>`; });

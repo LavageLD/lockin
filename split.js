@@ -45,7 +45,7 @@ function splitStripHTML() {
     <div class="sm mt8">Aujourd’hui : <b class="txt">${label}</b></div>
     <div class="chips mt8">${C.map((x, j) => `<span class="chip ${j === i && !done && !restToday ? 'on' : ''}">${(cycleState() || { done: new Set() }).done.has(x) ? '✓ ' : ''}${esc(cycName(x))}</span>`).join('<span class="muted">›</span>')}</div></div>`;
 }
-(function hookHomeSplit() { const h = VIEWS.home; VIEWS.home = () => { const html = h(), c = splitStripHTML(), i = html.indexOf('<div class="card streak">'); return i > 0 ? html.slice(0, i) + c + html.slice(i) : html; }; })();
+(function hookHomeSplit() { const h = VIEWS.home; VIEWS.home = () => { const html = h(); let c = ''; try { c = splitStripHTML(); } catch (e) { console.warn(e); } const i = html.indexOf('<div class="card streak">'); return i > 0 ? html.slice(0, i) + c + html.slice(i) : html; }; })();
 
 /* ---------- réglage du split + objectif hebdo ---------- */
 let SP = null;
