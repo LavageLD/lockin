@@ -145,7 +145,7 @@ function build(S, family) {
   const w = new ListWidget();
   w.backgroundColor = new Color("#0A0A0B"); w.url = APP_URL;
   w.setPadding(pad, pad, pad - 2, pad);
-  const head = w.addStack(); head.centerAlignContent();
+  const head = w.addStack(); head.centerAlignContent(); head.setPadding(0, 4, 0, 2);
   const t = head.addText("Gym"); t.font = Font.boldSystemFont(small ? 14 : big ? 20 : 16); t.textColor = new Color(COLOR);
   head.addSpacer();
   const pill = head.addStack(); pill.backgroundColor = new Color("#1C1C1F"); pill.cornerRadius = 10; pill.setPadding(3, 8, 3, 8);
@@ -154,10 +154,9 @@ function build(S, family) {
   const g = drawGrid(st, keys, L.cols, gridW, gridH);
   const row = w.addStack(); row.addSpacer(); const im = row.addImage(g.img); im.imageSize = new Size(g.w, g.h); row.addSpacer();
   w.addSpacer();
-  const foot = w.addStack(); foot.centerAlignContent();
+  const foot = w.addStack(); foot.centerAlignContent(); foot.setPadding(0, 4, 0, 0);
   const p1 = foot.addText(`${pct} %`); p1.font = Font.boldSystemFont(small ? 11 : big ? 15 : 13); p1.textColor = Color.white();
   const p2 = foot.addText(`  (${good}/${good + bad})`); p2.font = Font.systemFont(small ? 10 : big ? 13 : 12); p2.textColor = new Color("#8E8E93");
-  foot.addSpacer(); const l = foot.addText(`${days} j`); l.font = Font.systemFont(small ? 10 : 11); l.textColor = new Color("#8E8E93");
   w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
   return w;
 }
