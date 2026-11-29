@@ -28,7 +28,7 @@ VIEWS.progress = () => {
   const since = Date.now() - 7 * 864e5, ms = {};
   S.workouts.filter(w => w.start >= since).forEach(w => w.ex.forEach(e => { const mu = EX(e.exId).muscle; if (mu !== 'Cardio') ms[mu] = (ms[mu] || 0) + working(e.sets).length; }));
   const mx = Math.max(20, ...Object.values(ms));
-  const muscleRows = Object.keys(MUSCLES).filter(m => m !== 'Cardio').map(m => { const v = ms[m] || 0; return `<div class="msrow"><span>${m}</span><div class="mstrack"><div class="msband" style="left:${10 / mx * 100}%;width:${10 / mx * 100}%"></div><div class="msfill" style="width:${v / mx * 100}%;background:${MUSCLES[m]}"></div></div><b>${v}</b></div>`; }).join('');
+  const muscleRows = Object.keys(MUSCLES).filter(m => m !== 'Cardio').map(m => { const v = ms[m] || 0; return `<div class="msrow"><span>${m}</span><div class="mstrack"><div class="msband" style="left:${8 / mx * 100}%;width:${12 / mx * 100}%"></div><div class="msfill" style="width:${v / mx * 100}%;background:${MUSCLES[m]}"></div></div><b>${v}</b></div>`; }).join('');
   const ptab = S.ui.progTab || 'habits';
   const seg = `<div class="seg mb"><button class="${ptab === 'habits' ? 'on' : ''}" data-a="progTab" data-t="habits">🔥 Habitudes</button><button class="${ptab === 'prs' ? 'on' : ''}" data-a="progTab" data-t="prs">🏆 Records</button><button class="${ptab === 'stats' ? 'on' : ''}" data-a="progTab" data-t="stats">📈 Stats</button></div>`;
   if (ptab === 'habits') return seg + habitsHTML();
@@ -38,7 +38,7 @@ VIEWS.progress = () => {
   <div class="card mt8"><h3>Progression par exercice</h3>${exBlock}</div>
   <div class="card"><h3>Séances par semaine <span class="pill">obj. ${S.settings.weeklyTarget}</span></h3><canvas id="cvWeeks" class="chart sm"></canvas></div>
   <div class="card"><h3>Volume par semaine</h3><canvas id="cvVol" class="chart sm"></canvas></div>
-  <div class="card"><h3>Séries par muscle · 7 jours</h3>${muscleRows}<div class="muted sm mt8">Zone grise = 10 à 20 séries/semaine, la cible typique pour l’hypertrophie.</div></div>
+  <div class="card"><h3>Séries par muscle · 7 jours</h3>${muscleRows}<div class="muted sm mt8">Zone grise = 8 séries difficiles/semaine et plus. Proche de l’échec, 8 c’est déjà solide.</div></div>
   <div class="card"><h3>Constance · 6 mois</h3>${heatmapHTML()}</div>
   <div class="card"><h3>Habitudes</h3>${habitsHTML()}</div>`;
 };

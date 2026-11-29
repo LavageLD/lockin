@@ -97,7 +97,7 @@ function coachRules() {
   const ADD = { 'Pectoraux': 'pec_deck', 'Dos': 'cable_row', 'Épaules': 'lat_raise', 'Bras': 'hammer', 'Jambes': 'leg_ext', 'Fessiers': 'hip_thrust', 'Abdos': 'cable_crunch' };
   if (enough) (P.focus || []).forEach(f => {
     const ms = FM[f] || [], n = s14.filter(s => ms.includes(EX(s.exId).muscle)).length / 2;
-    if (n < 10) T.push({ id: 'focus-' + f, p: 55, i: '🎯', t: `${f} : ~${Math.round(n)} séries/sem.`, s: `C’est ta priorité, mais 10-20 séries/semaine c’est ce qui fait grossir un muscle. Ajoute 3 séries.`,
+    if (n < 6) T.push({ id: 'focus-' + f, p: 55, i: '🎯', t: `${f} : ~${Math.round(n)} séries/sem.`, s: `C’est ta priorité. Vise au moins 8 séries difficiles par semaine (proche de l’échec). Ajoute 2-3 séries.`,
       acts: EXMAP[ADD[f]] ? [[`Ajouter ${EX(ADD[f]).name}`, () => { const n2 = addToRoutine(id => ms.includes(EX(id).muscle), ADD[f], 3, '10-12'); return n2 ? `${EX(ADD[f]).name} ajouté à ${n2}` : 'Aucune routine trouvée'; }]] : [] });
   });
 

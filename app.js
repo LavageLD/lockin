@@ -1,6 +1,6 @@
 'use strict';
 /* ===== LOCKIN — cœur de l'app ===== */
-const VERSION = '1.18.2';
+const VERSION = '1.18.3';
 const KEY = 'lockin_v1';
 
 /* ---------- utilitaires ---------- */
