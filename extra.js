@@ -56,7 +56,7 @@ VIEWS.nutrition = () => {
   <div class="card mt8"><h3>7 derniers jours</h3><canvas id="cvNut" class="chart sm"></canvas>${weekNutStats(k)}</div>`;
 };
 POST.nutrition = () => {
-  const k = S.ui.nutDate || dk(), it = [], gl = dayGoals(k).cal;
+  const k = S.ui.nutDate || dk(), it = [], gl = S.settings.goals.cal; // ligne = objectif de base (sans les pas)
   for (let i = 6; i >= 0; i--) { const d = addDays(parseDk(k), -i), dd = dk(d), T = dayTotals(dd), gg = dayGoals(dd).cal; it.push({ l: DOW[(d.getDay() + 6) % 7], v: Math.round(T.cal), c: T.cal > gg * 1.08 ? '#FF453A' : T.cal ? ACC : 'rgba(255,255,255,.1)' }); }
   barChart($('#cvNut'), it, { goal: gl });
 };
