@@ -530,7 +530,7 @@ VIEWS.body = () => {
   </div>
   <div class="card"><h3>Photos de progrès <span><button class="link" data-a="cmpPhotos">Comparer</button></span></h3>
     <div class="photos">${S.photos.slice().reverse().map(p => `<button class="ph" data-a="viewPhoto" data-id="${p.id}"><img data-photo="${p.id}" alt=""><span>${shortDate(parseDk(p.d))}</span></button>`).join('')}<label class="ph add"><input type="file" accept="image/*" data-i="photoIn" hidden>${IC.plus}<span>Photo</span></label></div>
-    <div class="muted sm mt8">Les photos restent sur ton téléphone (jamais envoyées nulle part).</div>
+    <div class="muted sm mt8">Sauvegardées dans ton compte (privé : juste toi peux les voir).</div>
   </div>`;
 };
 const statMini = (l, v) => `<div class="smini"><small>${l}</small><b>${v}</b></div>`;

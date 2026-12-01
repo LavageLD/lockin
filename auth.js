@@ -64,3 +64,8 @@ export function bdWatch(cb, err) {
   const since = Date.now() - 400 * 864e5;
   return F.onSnapshot(F.query(F.collection(db, 'bd'), F.where('t', '>=', since)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.warn(e); err && err(e); });
 }
+
+/* ---------- photos de progrès dans le cloud (users/{uid}/photos/{id}) ---------- */
+export async function photoPut(id, data, d) { const u = auth.currentUser; if (!u) throw new Error('auth'); await F.setDoc(F.doc(db, 'users', u.uid, 'photos', id), { data, d: d || '' }); }
+export async function photoGet(id) { const u = auth.currentUser; if (!u) return null; const s = await F.getDoc(F.doc(db, 'users', u.uid, 'photos', id)); return s.exists() ? s.data().data : null; }
+export async function photoDel(id) { const u = auth.currentUser; if (!u) return; await F.deleteDoc(F.doc(db, 'users', u.uid, 'photos', id)); }
