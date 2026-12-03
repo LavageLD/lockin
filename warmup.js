@@ -56,4 +56,4 @@ function injHTML() { return `<div class="muted sm mt8">Blessures / zones fragile
 
 // insère la section en haut de l'écran « Cocher une séance »
 const _qlRender = qlRender;
-qlRender = function () { return _qlRender().replace(/(<input type="date"[^>]*><\/label>)/, '$1' + wuHTML()); };
+qlRender = function () { return _qlRender().replace(/(<input type="date"[^>]*><\/label>\s*(?:<div class="chips"[\s\S]*?<\/div>)?)/, '$1' + wuHTML()); };

@@ -1,6 +1,6 @@
 'use strict';
 /* ===== LOCKIN — cœur de l'app ===== */
-const VERSION = '1.19.0';
+const VERSION = '1.19.1';
 const KEY = 'lockin_v1';
 
 /* ---------- utilitaires ---------- */
@@ -841,6 +841,7 @@ function qlRender() {
   return `<div class="row between"><h2 class="sh-t">${QL.wid ? 'Modifier la séance' : 'Cocher une séance'}</h2></div>
     <input class="title-in" data-i="qlName" value="${esc(QL.name)}" placeholder="Nom de la séance">
     <label class="fl">Date<input type="date" data-i="qlDate" value="${QL.date}" max="${today}"></label>
+    <div class="chips" style="margin:-4px 0 12px">${[[0, 'Aujourd’hui'], [1, 'Hier'], [2, 'Avant-hier']].map(([n, l]) => { const d = dk(addDays(new Date(), -n)); return `<button class="chip ${QL.date === d ? 'on' : ''}" data-a="qlDay" data-d="${d}">${l}</button>`; }).join('')}</div>
     ${!QL.ex.length && S.routines.length ? `<div class="muted sm mb">Charger une routine :</div><div class="chips mb">${S.routines.map(r => `<button class="chip" data-a="qlLoad" data-id="${r.id}">${esc(r.name)}</button>`).join('')}</div>` : ''}
     ${QL.ex.length ? `<p class="muted sm mb">${S.settings.simpleLog ? 'Mode simple : enlève les exos que t’as pas faits pis enregistre. Tes poids sont optionnels (✏️ si tu veux les noter).' : 'Les poids et reps sont pré-remplis selon ta dernière fois et ta progression. Change juste ce qui est différent, pis enregistre.'}</p>` : ''}
     ${QL.ex.map((e, i) => { const x = EX(e.exId), cols = COLS[x.type]; const s0 = e.sets[0] || {}; const same = e.sets.every(s => String(s.w) === String(s0.w) && String(s.r) === String(s0.r));
@@ -859,6 +860,7 @@ function qlRender() {
     ${QL.wid ? `<button class="btn block danger-ghost mt8" data-a="delW" data-id="${QL.wid}">Supprimer la séance</button>` : ''}</div>`;
 }
 I.qlName = el => QL.name = el.value;
+A.qlDay = el => { QL.date = el.dataset.d; paintSheet(); };
 I.qlDate = el => { if (el.value) QL.date = el.value > dk() ? dk() : el.value; };
 C.qlDate = I.qlDate;
 I.qlNote = el => QL.note = el.value;
@@ -887,7 +889,7 @@ A.qlSave = () => {
   const wo = { id: old ? old.id : uid(), start, end: old ? start + ((old.end || old.start) - old.start) : start, name: QL.name.trim() || 'Séance', routineId: QL.routineId, ex, note: QL.note };
   if (old) S.workouts = S.workouts.filter(w => w.id !== old.id);
   wo.vol = woVolume(wo); wo.prs = computePRs(wo);
-  S.workouts.push(wo); sortWorkouts(); save();
+  S.workouts.push(wo); sortWorkouts(); if (S.restDays && S.restDays[QL.date]) delete S.restDays[QL.date]; save();
   closeAllSheets(); render();
   if (old) toast('Séance modifiée ✅');
   else summary(wo);
