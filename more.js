@@ -393,13 +393,18 @@ A.copyDay = () => { const k = S.ui.nutDate || dk(), y = dk(addDays(parseDk(k), -
 
 let FA = null;
 A.addFood = el => { FA = { meal: el.dataset.m, tab: 'search', q: '', sel: null, qty: 1, quick: { name: '', cal: '', p: '', c: '', f: '' }, nf: { name: '', serv: '', cal: '', p: '', c: '', f: '' } }; openSheet(foodSheet, { full: true }); };
+// grammes d'une portion lus dans la description : « 1 tasse (158 g) » → 158
+function servG(serv) { const m = [...String(serv || '').matchAll(/(\d+(?:[.,]\d+)?)\s*(g|ml)\b/gi)].pop(); return m ? parseFloat(m[1].replace(',', '.')) : null; }
+function unitSeg(mode, act) { return `<div class="seg mt8"><button class="${mode !== 'g' ? 'on' : ''}" data-a="${act}" data-v="portion">Portions</button><button class="${mode === 'g' ? 'on' : ''}" data-a="${act}" data-v="g">Grammes</button></div>`; }
 function recents() { const seen = new Set(), out = []; Object.keys(S.log).sort().reverse().forEach(k => S.log[k].slice().reverse().forEach(x => { if (!seen.has(x.name) && out.length < 12) { seen.add(x.name); out.push({ id: x.foodId || 'r_' + x.id, name: x.name, serv: x.serv, cal: x.cal, p: x.p, c: x.c, f: x.f }); } })); return out; }
 function foodSheet() {
   if (FA.sel) {
     const f = FA.sel, q = num(FA.qty) || 0;
     return `<button class="link" data-a="faBack">‹ Retour</button><h2 class="sh-t">${esc(f.name)}</h2><div class="muted mb">1 portion = ${esc(f.serv || 'portion')}</div>
-      <div class="stepper"><button class="icon" data-a="faQty" data-d="-0.25">−</button><input inputmode="decimal" data-i="faQtyIn" value="${esc(FA.qty)}"><button class="icon" data-a="faQty" data-d="0.25">+</button></div>
-      <div class="muted sm center">portion(s)</div>
+      ${servG(f.serv) ? unitSeg(FA.unit, 'faUnit') : ''}
+      ${FA.unit === 'g' && servG(f.serv) ? `<div class="stepper mt8"><button class="icon" data-a="faG" data-d="-10">−</button><input inputmode="decimal" data-i="faGIn" value="${esc(FA.gv)}"><button class="icon" data-a="faG" data-d="10">+</button></div>
+      <div class="muted sm center">grammes mangés (1 portion = ${fmt(servG(f.serv))} g)</div>` : `<div class="stepper mt8"><button class="icon" data-a="faQty" data-d="-0.25">−</button><input inputmode="decimal" data-i="faQtyIn" value="${esc(FA.qty)}"><button class="icon" data-a="faQty" data-d="0.25">+</button></div>
+      <div class="muted sm center">portion(s)${servG(f.serv) ? '' : ' · pour entrer des grammes, mets le poids de la portion dans sa description, ex. (158 g)'}</div>`}
       <div class="grid2 mt" id="faTot">${faTot()}</div>
       <button class="btn block acc mt" data-a="faAdd">Ajouter au ${FA.meal.toLowerCase()}</button>`;
   }
@@ -425,7 +430,10 @@ function faList() {
 function faTot() { const f = FA.sel, q = num(FA.qty) || 0; return `${statBox('Calories', fmt(f.cal * q))}${statBox('Protéines', fmt(f.p * q, 1) + ' g')}${CF() ? statBox('Glucides', fmt(f.c * q, 1) + ' g') + statBox('Lipides', fmt(f.f * q, 1) + ' g') : ''}`; }
 A.faTab = el => { FA.tab = el.dataset.t; paintSheet(); };
 I.faQ = el => { FA.q = el.value; $('#faList').innerHTML = faList(); };
-A.faPick = el => { const id = el.dataset.id; FA.sel = [...recents(), ...allFoods()].find(f => f.id === id); FA.qty = 1; paintSheet(); };
+A.faPick = el => { const id = el.dataset.id; FA.sel = [...recents(), ...allFoods()].find(f => f.id === id); FA.qty = 1; FA.unit = 'portion'; FA.gv = ''; paintSheet(); };
+A.faUnit = el => { const g = servG(FA.sel.serv); FA.unit = el.dataset.v; if (FA.unit === 'g') FA.gv = String(Math.round((num(FA.qty) || 1) * g)); paintSheet(); };
+A.faG = el => { const g = servG(FA.sel.serv); FA.gv = String(Math.max(1, (num(FA.gv) || 0) + (+el.dataset.d))); FA.qty = num(FA.gv) / g; paintSheet(); };
+I.faGIn = el => { const g = servG(FA.sel.serv); FA.gv = el.value; FA.qty = (num(el.value) || 0) / g; $('#faTot').innerHTML = faTot(); };
 A.faBack = () => { FA.sel = null; paintSheet(); };
 A.faQty = el => { FA.qty = Math.max(0.25, Math.round(((num(FA.qty) || 0) + (+el.dataset.d)) * 100) / 100); paintSheet(); };
 I.faQtyIn = el => { FA.qty = el.value; $('#faTot').innerHTML = faTot(); };
@@ -442,20 +450,25 @@ A.editFood = el => {
   openSheet(() => `<h2 class="sh-t">Modifier</h2>
     <label class="fl">Nom<input data-i="efT" data-k="name" value="${esc(EF.name)}"></label>
     <label class="fl">Description / portion<input data-i="efT" data-k="serv" value="${esc(EF.serv || '')}" placeholder="ex. 1 bol, 18 pcs 80 g"></label>
-    <label class="fl">Portions<input inputmode="decimal" data-i="efQ" value="${EF.q}"></label>
+    <label class="fl">Quantité mangée</label>${servG(EF.serv) ? unitSeg(EF._mode, 'efUnit') : ''}
+    ${EF._mode === 'g' && servG(EF.serv) ? `<div class="logrow mt8"><input inputmode="decimal" data-i="efG" value="${fmt(EF.q * servG(EF.serv))}"><span class="muted">g</span></div>` : `<div class="logrow mt8"><input inputmode="decimal" data-i="efQ" value="${EF.q}"><span class="muted">portion(s)</span></div>`}
+    ${servG(EF.serv) ? '' : '<div class="muted sm mt8">Pour entrer des grammes, mets le poids de la portion dans la description, ex. « 1 tasse (158 g) ».</div>'}
+    <div class="mb"></div>
     <div class="muted sm mb">Valeurs pour 1 portion :</div>
     <div class="grid2"><label class="fl">Calories<input inputmode="decimal" data-i="efM" data-k="cal" value="${EF.cal}"></label><label class="fl">Protéines (g)<input inputmode="decimal" data-i="efM" data-k="p" value="${EF.p}"></label>${CF() ? `<label class="fl">Glucides (g)<input inputmode="decimal" data-i="efM" data-k="c" value="${EF.c}"></label><label class="fl">Lipides (g)<input inputmode="decimal" data-i="efM" data-k="f" value="${EF.f}"></label>` : ''}</div>
     <label class="fl">Repas<select data-i="efMeal">${MEALS.map(m => `<option ${m === EF.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
     <label class="toggle"><span>Garder ces changements pour les prochaines fois<small class="muted" style="display:block;font-weight:500;font-size:12.5px">Sauvegardé dans « Mes aliments »</small></span><input type="checkbox" data-i="efKeep" checked></label>
     <button class="btn block acc mt" data-a="efSave">OK</button><button class="btn block danger-ghost mt8" data-a="efDel">Supprimer</button>`);
 };
-I.efT = el => { const v = el.value; if (el.dataset.k === 'name' && !v.trim()) return; EF[el.dataset.k] = el.dataset.k === 'name' ? v.trim() : v; };
+I.efT = el => { const v = el.value; if (el.dataset.k === 'name' && !v.trim()) return; const had = !!servG(EF.serv); EF[el.dataset.k] = el.dataset.k === 'name' ? v.trim() : v; if (el.dataset.k === 'serv' && had !== !!servG(EF.serv)) { const pos = el.selectionStart; paintSheet(); const n = $('[data-i=efT][data-k=serv]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } };
 C.efKeep = el => EF._keep = el.checked;
 I.efM = el => { const v = num(el.value); if (v != null && v >= 0) EF[el.dataset.k] = v; };
 I.efQ = el => { const q = num(el.value); if (q) EF.q = q; };
+I.efG = el => { const g = servG(EF.serv), v = num(el.value); if (g && v) EF.q = v / g; };
+A.efUnit = el => { EF._mode = el.dataset.v; paintSheet(); };
 C.efMeal = el => EF.meal = el.value;
 A.efSave = () => {
-  const keep = EF._keep; delete EF._keep;
+  const keep = EF._keep; delete EF._keep; delete EF._mode; EF.q = Math.round(EF.q * 1000) / 1000;
   if (keep) {
     const v = { name: EF.name, serv: EF.serv || 'portion', cal: EF.cal, p: EF.p, c: EF.c, f: EF.f };
     let f = S.foods.find(x => x.id === EF.foodId);
@@ -463,7 +476,7 @@ A.efSave = () => {
   }
   save(); closeSheet(); render(); toast('Modifié ✅', 1200);
 };
-A.efDel = () => { delete EF._keep; const k = S.ui.nutDate || dk(); S.log[k] = S.log[k].filter(x => x !== EF); save(); closeSheet(); render(); };
+A.efDel = () => { delete EF._keep; delete EF._mode; const k = S.ui.nutDate || dk(); S.log[k] = S.log[k].filter(x => x !== EF); save(); closeSheet(); render(); };
 
 /* objectifs + calcul TDEE */
 let GO = null;
