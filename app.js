@@ -1,6 +1,6 @@
 'use strict';
 /* ===== LOCKIN — cœur de l'app ===== */
-const VERSION = '1.19.2';
+const VERSION = '1.19.3';
 const KEY = 'lockin_v1';
 
 /* ---------- utilitaires ---------- */
@@ -336,7 +336,7 @@ VIEWS.home = () => {
   const nx = nextRoutine();
   const T = dayTotals(dk()); const bw = latestBW(); const d7 = bwAt(7);
   const gst = gymStatuses(1);
-  const week = DOW.map((l, i) => { const d = addDays(ws, i), k = dk(d), s = gst[k]; return `<div class="wd ${dm[k] ? 'on' : ''} ${s === 'rest' || s === 'swap' ? 'rest' : ''} ${s === 'miss' ? 'miss' : ''} ${k === dk() ? 'today' : ''}"><span>${l}</span><i>${dm[k] ? IC.check : s === 'rest' || s === 'swap' ? '😴' : ''}</i></div>`; }).join('');
+  const week = DOW.map((l, i) => { const d = addDays(ws, i), k = dk(d), s = gst[k]; const past = k <= dk(); return `<${past ? 'button data-a="wdOpen" data-d="' + k + '"' : 'div'} class="wd ${dm[k] ? 'on' : ''} ${s === 'rest' || s === 'swap' ? 'rest' : ''} ${s === 'miss' ? 'miss' : ''} ${k === dk() ? 'today' : ''}" ${past ? 'style="background:none;border:0;padding:0;font:inherit;color:inherit"' : ''}><span>${l}</span><i>${dm[k] ? IC.check : s === 'rest' || s === 'swap' ? '😴' : ''}</i></${past ? 'button' : 'div'}>`; }).join('');
   return `
   <div class="hello"><div class="muted sm">${cap(dateLong(now))}</div><h1>${S.settings.name ? `Yo ${esc(S.settings.name)}` : 'Lock in.'}</h1></div>
   ${S.active ? `<button class="cta" data-a="openWorkout"><div><div class="cta-k">Séance en cours</div><div class="cta-t">${esc(S.active.name)} · <span data-elapsed>${fmtDur(Date.now() - S.active.start)}</span></div></div><span class="cta-i">${IC.play}</span></button>`

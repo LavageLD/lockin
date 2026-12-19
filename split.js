@@ -84,3 +84,22 @@ A.spSave = () => {
 // accès aussi depuis Réglages
 (function () { const _s = A.settings; A.settings = () => { _s(); const b = SH[SH.length - 1]; if (!b) return; const r = b.render; b.render = () => r().replace('<h3 class="mt">Raccourcis</h3>', '<button class="li tap" data-a="splitOpen">🔁 Mon split & ma semaine<span class="grow"></span><span class="chev">›</span></button><h3 class="mt">Raccourcis</h3>'); paintSheet(); }; })();
 if (S.settings.profileDone) render();
+
+/* ---------- taper une journée de la semaine sur l'accueil → la modifier ---------- */
+A.wdOpen = el => {
+  const k = el.dataset.d;
+  openSheet(() => {
+    const ws = S.workouts.filter(w => dk(w.start) === k), rest = (S.restDays || {})[k];
+    const C = cyc().filter(x => x !== 'rest'), order = [...C, ...S.routines.map(r => r.id).filter(id => !C.includes(id))];
+    const sug = k === dk() ? (cycleNextWorkout() || {}).id : null;
+    return `<h2 class="sh-t">${cap(dateLong(parseDk(k)))}</h2>
+      ${ws.length ? `<h3>Séance${ws.length > 1 ? 's' : ''}</h3>${ws.map(w => `<div class="hrow"><span>✅ <b>${esc(w.name)}</b></span><span><button class="icon sm" data-a="wdEdit" data-id="${w.id}">✏️</button><button class="icon sm" data-a="wdDel" data-id="${w.id}">✕</button></span></div>`).join('')}` : rest ? '<p class="muted">😴 Rest day coché</p>' : '<p class="muted">Rien de coché cette journée-là.</p>'}
+      <h3 class="mt">${ws.length ? 'Ajouter une autre séance' : 'Cocher une séance'}</h3>
+      <div class="chips mt8">${order.map(id => { const r = S.routines.find(x => x.id === id); return r ? `<button class="chip ${id === sug ? 'on' : ''}" data-a="wdLog" data-d="${k}" data-id="${id}">${esc(r.name)}</button>` : ''; }).join('')}<button class="chip" data-a="wdLog" data-d="${k}" data-id="">Autre</button></div>
+      ${ws.length ? '' : `<button class="btn block mt" data-a="wdRest" data-d="${k}">${rest ? 'Enlever le rest day' : '😴 Mettre rest day'}</button>`}`;
+  });
+};
+A.wdLog = el => { const k = el.dataset.d, id = el.dataset.id; closeAllSheets(); quickLog(id ? { routineId: id, date: k } : { date: k }); };
+A.wdRest = el => { const k = el.dataset.d; S.restDays = S.restDays || {}; if (S.restDays[k]) delete S.restDays[k]; else S.restDays[k] = true; save(); render(); paintSheet(); };
+A.wdEdit = el => { closeAllSheets(); quickLog({ wid: el.dataset.id }); };
+A.wdDel = el => confirmSheet('Enlever cette séance?', 'Elle va disparaître de ton historique.', 'Enlever', () => { S.workouts = S.workouts.filter(w => w.id !== el.dataset.id); save(); render(); paintSheet(); });
