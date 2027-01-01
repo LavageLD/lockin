@@ -351,8 +351,13 @@ A.progTab = el => { S.ui.progTab = el.dataset.t; save(); render(); };
 
 /* ---------- NUTRITION ---------- */
 const MEALS = ['Déjeuner', 'Dîner', 'Souper', 'Collations'];
-const allMeals = () => MEALS_RAW.map(([id, name, serv, cal, p, c, f]) => ({ id, name, serv, cal, p, c, f, meal: true }));
-const allFoods = () => [...S.foods, ...allMeals(), ...FOODS_RAW.map(([id, name, serv, cal, p, c, f]) => ({ id, name, serv, cal, p, c, f }))];
+// aliments de base modifiés (copie dans S.foods avec le même id) ou supprimés (S.foodHide)
+const fHidden = id => (S.foodHide || []).includes(id);
+const fOver = id => S.foods.some(x => x.id === id);
+const baseOK = f => !fHidden(f.id) && !fOver(f.id);
+const allMeals = () => MEALS_RAW.map(([id, name, serv, cal, p, c, f]) => ({ id, name, serv, cal, p, c, f, meal: true })).filter(baseOK);
+const baseIngr = () => FOODS_RAW.map(([id, name, serv, cal, p, c, f]) => ({ id, name, serv, cal, p, c, f })).filter(baseOK);
+const allFoods = () => [...S.foods.filter(f => !fHidden(f.id)), ...allMeals(), ...baseIngr()];
 VIEWS.nutrition = () => {
   const k = S.ui.nutDate || dk(), T = dayTotals(k), g = S.settings.goals, L = S.log[k] || [], left = g.cal - T.cal, wml = S.water[k] || 0;
   const label = k === dk() ? "Aujourd'hui" : k === dk(addDays(new Date(), -1)) ? 'Hier' : cap(dateLong(parseDk(k)));
@@ -396,7 +401,7 @@ A.addFood = el => { FA = { meal: el.dataset.m, tab: 'search', q: '', sel: null, 
 // grammes d'une portion lus dans la description : « 1 tasse (158 g) » → 158
 function servG(serv) { const m = [...String(serv || '').matchAll(/(\d+(?:[.,]\d+)?)\s*(g|ml)\b/gi)].pop(); return m ? parseFloat(m[1].replace(',', '.')) : null; }
 function unitSeg(mode, act) { return `<div class="seg mt8"><button class="${mode !== 'g' ? 'on' : ''}" data-a="${act}" data-v="portion">Portions</button><button class="${mode === 'g' ? 'on' : ''}" data-a="${act}" data-v="g">Grammes</button></div>`; }
-function recents() { const seen = new Set(), out = []; Object.keys(S.log).sort().reverse().forEach(k => S.log[k].slice().reverse().forEach(x => { if (!seen.has(x.name) && out.length < 12) { seen.add(x.name); out.push({ id: x.foodId || 'r_' + x.id, name: x.name, serv: x.serv, cal: x.cal, p: x.p, c: x.c, f: x.f }); } })); return out; }
+function recents() { const seen = new Set(), out = []; Object.keys(S.log).sort().reverse().forEach(k => S.log[k].slice().reverse().forEach(x => { const id = x.foodId || 'r_' + x.id; if (fHidden(id) || seen.has(x.name) || out.length >= 12) return; seen.add(x.name); const ed = x.foodId && S.foods.find(f => f.id === x.foodId); if (ed) { if (!seen.has(ed.name)) { seen.add(ed.name); out.push({ ...ed }); } return; } out.push({ id, name: x.name, serv: x.serv, cal: x.cal, p: x.p, c: x.c, f: x.f }); })); return out; }
 function foodSheet() {
   if (FA.sel) {
     const f = FA.sel, q = num(FA.qty) || 0;
@@ -422,8 +427,8 @@ function foodSheet() {
 }
 function faList() {
   const q = norm(FA.q.trim());
-  const row = f => `<button class="li tap" data-a="faPick" data-id="${esc(f.id)}"><div class="grow"><b>${esc(f.name)}</b><div class="muted sm">${esc(f.serv || '')} · ${macTxt(f.p, f.c, f.f)}</div></div><b>${fmt(f.cal)}</b></button>`;
-  if (!q) { const r = recents(); return (r.length ? `<div class="month-h">Récents</div>${r.map(row).join('')}` : '') + (S.foods.length ? `<div class="month-h">Mes aliments</div>${S.foods.map(row).join('')}` : '') + `<div class="month-h">🍽️ Repas</div>${allMeals().map(row).join('')}<div class="month-h">Ingrédients</div>${FOODS_RAW.map(([id, name, serv, cal, p, c, f]) => row({ id, name, serv, cal, p, c, f })).join('')}`; }
+  const row = f => `<div class="li" style="padding:0;gap:0"><button class="tap grow" data-a="faPick" data-id="${esc(f.id)}" style="display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:12px 4px 12px 14px;min-width:0"><div class="grow" style="min-width:0"><b>${esc(f.name)}</b><div class="muted sm">${esc(f.serv || '')} · ${macTxt(f.p, f.c, f.f)}</div></div><b>${fmt(f.cal)}</b></button><button class="icon sm" data-a="fdEdit" data-id="${esc(f.id)}" style="margin-right:8px" aria-label="Modifier">✏️</button></div>`;
+  if (!q) { const r = recents(); return (r.length ? `<div class="month-h">Récents</div>${r.map(row).join('')}` : '') + (S.foods.filter(f => !fHidden(f.id)).length ? `<div class="month-h">Mes aliments</div>${S.foods.filter(f => !fHidden(f.id)).map(row).join('')}` : '') + `<div class="month-h">🍽️ Repas</div>${allMeals().map(row).join('')}<div class="month-h">Ingrédients</div>${baseIngr().map(row).join('')}`; }
   const L = [...recents(), ...allFoods()].filter((f, i, a) => norm(f.name).includes(q) && a.findIndex(x => x.name === f.name) === i);
   return L.map(row).join('') || `<p class="muted">Rien trouvé. Utilise <b>Rapide</b> ou <b>Créer</b>.</p>`;
 }
@@ -435,6 +440,27 @@ A.faUnit = el => { const g = servG(FA.sel.serv); FA.unit = el.dataset.v; if (FA.
 A.faG = el => { const g = servG(FA.sel.serv); FA.gv = String(Math.max(1, (num(FA.gv) || 0) + (+el.dataset.d))); FA.qty = num(FA.gv) / g; paintSheet(); };
 I.faGIn = el => { const g = servG(FA.sel.serv); FA.gv = el.value; FA.qty = (num(el.value) || 0) / g; $('#faTot').innerHTML = faTot(); };
 A.faBack = () => { FA.sel = null; paintSheet(); };
+let FD = null;
+A.fdEdit = el => { const id = el.dataset.id, f = [...recents(), ...allFoods()].find(x => x.id === id); if (!f) return; FD = { id, name: f.name, serv: f.serv || '', cal: f.cal, p: f.p, c: f.c, f: f.f };
+  openSheet(() => `<h2 class="sh-t">Modifier l’aliment</h2>
+    <label class="fl">Nom<input data-i="fdT" data-k="name" value="${esc(FD.name)}"></label>
+    <label class="fl">Description / portion<input data-i="fdT" data-k="serv" value="${esc(FD.serv)}" placeholder="ex. 1 tasse (158 g)"></label>
+    <div class="grid2"><label class="fl">Calories<input inputmode="decimal" data-i="fdT" data-k="cal" value="${FD.cal}"></label><label class="fl">Protéines (g)<input inputmode="decimal" data-i="fdT" data-k="p" value="${FD.p}"></label>${CF() ? `<label class="fl">Glucides (g)<input inputmode="decimal" data-i="fdT" data-k="c" value="${FD.c}"></label><label class="fl">Lipides (g)<input inputmode="decimal" data-i="fdT" data-k="f" value="${FD.f}"></label>` : ''}</div>
+    <p class="muted sm">Change l’aliment pour les prochaines fois. Ce que t’as déjà mangé reste pareil.</p>
+    <button class="btn block acc mt" data-a="fdSave">Enregistrer</button><button class="btn block danger-ghost mt8" data-a="fdDel">Supprimer l’aliment</button>`); };
+I.fdT = el => { const k = el.dataset.k; FD[k] = ['name', 'serv'].includes(k) ? el.value : (num(el.value) || 0); };
+A.fdSave = () => {
+  if (!String(FD.name).trim()) return toast('Donne-lui un nom');
+  const v = { name: FD.name.trim(), serv: FD.serv.trim() || 'portion', cal: num(FD.cal) || 0, p: num(FD.p) || 0, c: num(FD.c) || 0, f: num(FD.f) || 0 };
+  let id = FD.id; if (id.startsWith('r_')) { id = 'cf_' + uid(); S.foodHide = [...(S.foodHide || []), FD.id]; }
+  const ex = S.foods.find(x => x.id === id); if (ex) Object.assign(ex, v); else S.foods.unshift({ id, ...v });
+  S.foodHide = (S.foodHide || []).filter(x => x !== id);
+  save(); closeSheet(); if (typeof paintSheet === 'function') { const l = $('#faList'); if (l) l.innerHTML = faList(); } toast('Aliment modifié ✅', 1200);
+};
+A.fdDel = () => confirmSheet('Supprimer l’aliment?', `« ${esc(FD.name)} » va disparaître de ta liste. Ce que t’as déjà mangé reste dans ton historique.`, 'Supprimer', () => {
+  const id = FD.id; S.foods = S.foods.filter(x => x.id !== id); S.foodHide = [...new Set([...(S.foodHide || []), id])];
+  save(); closeSheet(); const l = $('#faList'); if (l) l.innerHTML = faList(); toast('Supprimé');
+});
 A.faQty = el => { FA.qty = Math.max(0.25, Math.round(((num(FA.qty) || 0) + (+el.dataset.d)) * 100) / 100); paintSheet(); };
 I.faQtyIn = el => { FA.qty = el.value; $('#faTot').innerHTML = faTot(); };
 function logFood(f, q) { const k = S.ui.nutDate || dk(); (S.log[k] = S.log[k] || []).push({ id: uid(), foodId: f.id, name: f.name, serv: f.serv, cal: +f.cal || 0, p: +f.p || 0, c: +f.c || 0, f: +f.f || 0, q, meal: FA.meal }); save(); }
