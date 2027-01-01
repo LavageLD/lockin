@@ -405,7 +405,7 @@ function recents() { const seen = new Set(), out = []; Object.keys(S.log).sort()
 function foodSheet() {
   if (FA.sel) {
     const f = FA.sel, q = num(FA.qty) || 0;
-    return `<button class="link" data-a="faBack">‹ Retour</button><h2 class="sh-t">${esc(f.name)}</h2><div class="muted mb">1 portion = ${esc(f.serv || 'portion')}</div>
+    return `<div class="row between"><button class="link" data-a="faBack">‹ Retour</button><button class="link" data-a="fdEdit" data-id="${esc(f.id)}">✏️ Modifier</button></div><h2 class="sh-t">${esc(f.name)}</h2><div class="muted mb">1 portion = ${esc(f.serv || 'portion')}</div>
       ${servG(f.serv) ? unitSeg(FA.unit, 'faUnit') : ''}
       ${FA.unit === 'g' && servG(f.serv) ? `<div class="stepper mt8"><button class="icon" data-a="faG" data-d="-10">−</button><input inputmode="decimal" data-i="faGIn" value="${esc(FA.gv)}"><button class="icon" data-a="faG" data-d="10">+</button></div>
       <div class="muted sm center">grammes mangés (1 portion = ${fmt(servG(f.serv))} g)</div>` : `<div class="stepper mt8"><button class="icon" data-a="faQty" data-d="-0.25">−</button><input inputmode="decimal" data-i="faQtyIn" value="${esc(FA.qty)}"><button class="icon" data-a="faQty" data-d="0.25">+</button></div>
@@ -427,7 +427,7 @@ function foodSheet() {
 }
 function faList() {
   const q = norm(FA.q.trim());
-  const row = f => `<div class="li" style="padding:0;gap:0"><button class="tap grow" data-a="faPick" data-id="${esc(f.id)}" style="display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:12px 4px 12px 14px;min-width:0"><div class="grow" style="min-width:0"><b>${esc(f.name)}</b><div class="muted sm">${esc(f.serv || '')} · ${macTxt(f.p, f.c, f.f)}</div></div><b>${fmt(f.cal)}</b></button><button class="icon sm" data-a="fdEdit" data-id="${esc(f.id)}" style="margin-right:8px" aria-label="Modifier">✏️</button></div>`;
+  const row = f => `<button class="li tap" data-a="faPick" data-id="${esc(f.id)}"><div class="grow"><b>${esc(f.name)}</b><div class="muted sm">${esc(f.serv || '')} · ${macTxt(f.p, f.c, f.f)}</div></div><b>${fmt(f.cal)}</b></button>`;
   if (!q) { const r = recents(); return (r.length ? `<div class="month-h">Récents</div>${r.map(row).join('')}` : '') + (S.foods.filter(f => !fHidden(f.id)).length ? `<div class="month-h">Mes aliments</div>${S.foods.filter(f => !fHidden(f.id)).map(row).join('')}` : '') + `<div class="month-h">🍽️ Repas</div>${allMeals().map(row).join('')}<div class="month-h">Ingrédients</div>${baseIngr().map(row).join('')}`; }
   const L = [...recents(), ...allFoods()].filter((f, i, a) => norm(f.name).includes(q) && a.findIndex(x => x.name === f.name) === i);
   return L.map(row).join('') || `<p class="muted">Rien trouvé. Utilise <b>Rapide</b> ou <b>Créer</b>.</p>`;
@@ -455,11 +455,12 @@ A.fdSave = () => {
   let id = FD.id; if (id.startsWith('r_')) { id = 'cf_' + uid(); S.foodHide = [...(S.foodHide || []), FD.id]; }
   const ex = S.foods.find(x => x.id === id); if (ex) Object.assign(ex, v); else S.foods.unshift({ id, ...v });
   S.foodHide = (S.foodHide || []).filter(x => x !== id);
-  save(); closeSheet(); if (typeof paintSheet === 'function') { const l = $('#faList'); if (l) l.innerHTML = faList(); } toast('Aliment modifié ✅', 1200);
+  if (FA && FA.sel && FA.sel.id === FD.id) FA.sel = { ...(S.foods.find(x => x.id === id)) };
+  save(); closeSheet(); paintSheet(); toast('Aliment modifié ✅', 1200);
 };
 A.fdDel = () => confirmSheet('Supprimer l’aliment?', `« ${esc(FD.name)} » va disparaître de ta liste. Ce que t’as déjà mangé reste dans ton historique.`, 'Supprimer', () => {
   const id = FD.id; S.foods = S.foods.filter(x => x.id !== id); S.foodHide = [...new Set([...(S.foodHide || []), id])];
-  save(); closeSheet(); const l = $('#faList'); if (l) l.innerHTML = faList(); toast('Supprimé');
+  if (FA) FA.sel = null; save(); closeSheet(); paintSheet(); toast('Supprimé');
 });
 A.faQty = el => { FA.qty = Math.max(0.25, Math.round(((num(FA.qty) || 0) + (+el.dataset.d)) * 100) / 100); paintSheet(); };
 I.faQtyIn = el => { FA.qty = el.value; $('#faTot').innerHTML = faTot(); };
