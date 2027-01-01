@@ -52,3 +52,18 @@ function loadThumbs() {
 // au login + au retour dans l'app
 setTimeout(photoUpload, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(photoUpload, 2000); });
+
+/* ---------- mise à jour automatique : si une nouvelle version est en ligne, on la charge ---------- */
+async function checkUpdate() {
+  try {
+    const t = await (await fetch('sw.js?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/lockin-v([\d.]+)/); if (!m || m[1] === VERSION) return;
+    if (sessionStorage.getItem('lk_upd') === m[1]) return; // déjà essayé pour cette version
+    sessionStorage.setItem('lk_upd', m[1]);
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update().catch(() => { });
+    const ks = await caches.keys(); await Promise.all(ks.filter(k => k.startsWith('lockin-v')).map(k => caches.delete(k)));
+    toast('Mise à jour de Lockin…', 1500); setTimeout(() => location.reload(), 900);
+  } catch (e) { }
+}
+setTimeout(checkUpdate, 2500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 1000); });
